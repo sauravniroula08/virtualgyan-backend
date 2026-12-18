@@ -46,7 +46,7 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
   }
 
   const [users] = await pool.execute<AuthUserRow[]>(
-    'SELECT id, username, email, role, is_active FROM users WHERE id = ? LIMIT 1',
+    'SELECT user_id AS id, full_name AS username, email, role, is_active FROM users WHERE user_id = ? LIMIT 1',
     [decoded.sub],
   )
   const user = users[0]

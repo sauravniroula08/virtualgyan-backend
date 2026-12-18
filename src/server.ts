@@ -1,9 +1,18 @@
 import app from './app.js'
-import { pool } from './config/db.js'
+import { pool, testDbConnection } from './config/db.js'
 import { env } from './config/env.js'
 
 async function startServer() {
-  await pool.query('SELECT 1')
+  try {
+    await testDbConnection()
+  } catch (error) {
+    console.error(
+      `Unable to connect to MySQL at ${env.DB_HOST}:${env.DB_PORT}/${env.DB_NAME}. ` +
+        'Confirm MySQL is running and verify DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, and DB_NAME.',
+      error,
+    )
+    throw error
+  }
 
   const server = app.listen(env.PORT, () => {
     console.log(`Server running on http://localhost:${env.PORT}`)

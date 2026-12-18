@@ -53,24 +53,20 @@ function askHidden(prompt: string): Promise<string> {
 
 async function createUser() {
   const prompt = createInterface({ input: stdin, output: stdout })
-  let username = ''
+  let fullName = ''
   let email = ''
   let role = ''
 
   try {
-    username = (await prompt.question('Username: ')).trim()
-    email = (await prompt.question('Email (optional): ')).trim()
+    fullName = (await prompt.question('Full name (login name): ')).trim()
+    email = (await prompt.question('Email: ')).trim()
     role = (await prompt.question('Role (admin, teacher, student): ')).trim()
   } finally {
     prompt.close()
   }
 
-  if (!username || username.length > 100 || !isUserRole(role)) {
-    throw new Error('Provide a username up to 100 characters and a valid role.')
-  }
-
-  if (email.length > 254) {
-    throw new Error('Email must be 254 characters or fewer.')
+  if (!fullName || fullName.length > 120 || !email || email.length > 150 || !isUserRole(role)) {
+    throw new Error('Provide a full name, email, and valid role.')
   }
 
   const password = await askHidden('Password (12-72 UTF-8 bytes): ')
@@ -82,11 +78,11 @@ async function createUser() {
 
   const passwordHash = await bcrypt.hash(password, 12)
   const [result] = await pool.execute<ResultSetHeader>(
-    'INSERT INTO users (username, email, password_hash, role) VALUES (?, ?, ?, ?)',
-    [username, email || null, passwordHash, role],
+    'INSERT INTO users (full_name, email, password_hash, role) VALUES (?, ?, ?, ?)',
+    [fullName, email, passwordHash, role],
   )
 
-  console.log(`Created ${role} account "${username}" with user ID ${result.insertId}.`)
+  console.log(`Created ${role} account "${email}" with user ID ${result.insertId}.`)
 }
 
 void createUser()

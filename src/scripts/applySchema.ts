@@ -4,7 +4,12 @@ import { pool } from '../config/db.js'
 
 async function applySchema() {
   const schema = await readFile(resolve(__dirname, '../config/schema.sql'), 'utf8')
-  await pool.query(schema)
+  const statements = schema.split(';').map((statement) => statement.trim()).filter(Boolean)
+
+  for (const statement of statements) {
+    await pool.query(statement)
+  }
+
   console.log('Authentication schema is ready.')
 }
 

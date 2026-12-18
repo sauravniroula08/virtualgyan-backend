@@ -3,6 +3,8 @@ import cors from 'cors'
 import helmet from 'helmet'
 import cookieParser from 'cookie-parser'
 import { env } from './config/env.js'
+import { testDbConnection } from './config/db.js'
+import adminRoutes from './routes/adminRoutes.js'
 import authRoutes from './routes/authRoutes.js'
 
 const app = express()
@@ -32,7 +34,21 @@ app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok' })
 })
 
+app.get('/api/health', async (_req, res) => {
+  try {
+    const database = await testDbConnection()
+    res.status(200).json({ status: 'ok', database })
+  } catch (error) {
+    console.error('Database health check failed:', error)
+    res.status(500).json({
+      status: 'error',
+      message: 'Database connection failed',
+    })
+  }
+})
+
 app.use('/api/auth', authRoutes)
+app.use('/api/admin', adminRoutes)
 
 const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
   if (res.headersSent) {

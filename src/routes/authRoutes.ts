@@ -20,17 +20,20 @@ interface LoginUserRow extends RowDataPacket {
 }
 
 const loginSchema = z.object({
-  username: z.string().trim().min(1).max(254),
+  username: z.string().trim().min(1).max(254).optional(),
+  email: z.string().trim().email().max(254).optional(),
   password: z.string().min(1).max(128),
   remember: z.boolean().default(false),
-})
+  portal: z.literal('admin').optional(),
+}).refine((credentials) => credentials.username || credentials.email)
 
 const cookieOptions: Pick<CookieOptions, 'httpOnly' | 'secure' | 'sameSite' | 'path'> = {
   httpOnly: true,
   secure: env.NODE_ENV === 'production',
   sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
-  path: '/api/auth',
+  path: '/api',
 }
+const legacyCookieOptions = { ...cookieOptions, path: '/api/auth' }
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -48,7 +51,8 @@ const loginHandler: RequestHandler = async (req, res) => {
     return
   }
 
-  const { username, password, remember } = parsed.data
+  const { username, email, password, remember, portal } = parsed.data
+  const identifier = email ?? username ?? ''
 
   if (Buffer.byteLength(password, 'utf8') > 72) {
     res.status(400).json({ error: 'Password is too long.' })
@@ -56,11 +60,11 @@ const loginHandler: RequestHandler = async (req, res) => {
   }
 
   const [users] = await pool.execute<LoginUserRow[]>(
-    `SELECT id, username, email, password_hash, role, is_active
+    `SELECT user_id AS id, full_name AS username, email, password_hash, role, is_active
      FROM users
-     WHERE username = ? OR email = ?
+     WHERE full_name = ? OR email = ?
      LIMIT 1`,
-    [username, username],
+    [identifier, identifier],
   )
   const user = users[0]
 
@@ -68,6 +72,7 @@ const loginHandler: RequestHandler = async (req, res) => {
     !user ||
     !user.is_active ||
     !isUserRole(user.role) ||
+    (portal === 'admin' && user.role !== 'admin') ||
     !(await bcrypt.compare(password, user.password_hash))
   ) {
     res.status(401).json({ error: 'Invalid username/email or password.' })
@@ -88,6 +93,7 @@ const loginHandler: RequestHandler = async (req, res) => {
     role: user.role,
   }
 
+  res.clearCookie(ACCESS_TOKEN_COOKIE, legacyCookieOptions)
   res.cookie(ACCESS_TOKEN_COOKIE, token, {
     ...cookieOptions,
     maxAge: sessionSeconds * 1000,
@@ -97,6 +103,7 @@ const loginHandler: RequestHandler = async (req, res) => {
 
 const logoutHandler: RequestHandler = (_req, res) => {
   res.clearCookie(ACCESS_TOKEN_COOKIE, cookieOptions)
+  res.clearCookie(ACCESS_TOKEN_COOKIE, legacyCookieOptions)
   res.status(200).json({ message: 'Signed out.' })
 }
 

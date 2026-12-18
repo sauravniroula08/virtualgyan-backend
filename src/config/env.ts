@@ -4,7 +4,8 @@ import { z } from 'zod'
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
-  CLIENT_ORIGINS: z.string().default('http://localhost:5173,http://127.0.0.1:5173'),
+  CLIENT_ORIGIN: z.string().default('http://localhost:5173'),
+  CLIENT_ORIGINS: z.string().optional(),
   DB_HOST: z.string().min(1),
   DB_PORT: z.coerce.number().int().positive().default(3306),
   DB_USER: z.string().min(1),
@@ -26,5 +27,7 @@ if (!result.success) {
 
 export const env = {
   ...result.data,
-  CLIENT_ORIGINS: result.data.CLIENT_ORIGINS.split(',').map((origin) => origin.trim()),
+  CLIENT_ORIGINS: (result.data.CLIENT_ORIGINS ?? result.data.CLIENT_ORIGIN)
+    .split(',')
+    .map((origin) => origin.trim()),
 }
