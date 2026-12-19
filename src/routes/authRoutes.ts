@@ -24,7 +24,7 @@ const loginSchema = z.object({
   email: z.string().trim().email().max(254).optional(),
   password: z.string().min(1).max(128),
   remember: z.boolean().default(false),
-  portal: z.literal('admin').optional(),
+  portal: z.enum(['admin', 'student']).optional(),
 }).refine((credentials) => credentials.username || credentials.email)
 
 const cookieOptions: Pick<CookieOptions, 'httpOnly' | 'secure' | 'sameSite' | 'path'> = {
@@ -73,6 +73,7 @@ const loginHandler: RequestHandler = async (req, res) => {
     !user.is_active ||
     !isUserRole(user.role) ||
     (portal === 'admin' && user.role !== 'admin') ||
+    (portal === 'student' && user.role !== 'student') ||
     !(await bcrypt.compare(password, user.password_hash))
   ) {
     res.status(401).json({ error: 'Invalid username/email or password.' })
